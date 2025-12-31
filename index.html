@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>幸运保温杯 - 抽奖交互</title>
+    <style>
+        :root {
+            --bg-color: #f0f4f8;
+            --border-color: #444;
+            --coupon-red: #ff4757;
+            --coupon-gold: #ffcc00;
+            --cup-pink: #ffb6b9;
+            --cap-pale: #fae3d9;
+        }
+
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            background-color: var(--bg-color);
+            font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+            overflow: hidden;
+            touch-action: manipulation;
+        }
+
+        .stage {
+            position: relative;
+            width: 100%;
+            max-width: 400px;
+            height: 80vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .thermos-container {
+            position: relative;
+            width: 150px;
+            height: 280px;
+            cursor: pointer;
+            z-index: 10;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-end;
+            align-items: center;
+        }
+
+        /* Base styles: CSS drawing */
+        .cup-body-box {
+            position: relative;
+            width: 100px;
+            height: 140px;
+            background: var(--cup-pink);
+            border: 4px solid var(--border-color);
+            border-radius: 15px 15px 25px 25px;
+            z-index: 5;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.05);
+        }
+
+        .cup-cap-box {
+            position: absolute;
+            bottom: 140px; 
+            width: 90px;
+            height: 35px;
+            background: var(--cap-pale);
+            border: 4px solid var(--border-color);
+            border-radius: 10px 10px 5px 5px;
+            transition: all 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            z-index: 8;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .thermos-img {
+            position: absolute;
+            top: -4px;
+            left: -4px;
+            width: calc(100% + 8px);
+            height: calc(100% + 8px);
+            object-fit: contain;
+            display: none; 
+        }
+
+        /* Red and gold coupon */
+        .coupon-slip {
+            position: absolute;
+            width: 80px;
+            height: 50px;
+            background: linear-gradient(135deg, #ff4757 0%, #ee5253 100%);
+            border: 2px solid var(--coupon-gold);
+            bottom: 80px;
+            z-index: 1;
+            transform: translateY(20px) scaleY(0);
+            transition: all 0.5s ease;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            box-shadow: 0 4px 15px rgba(255, 71, 87, 0.3);
+            cursor: pointer;
+            border-radius: 4px;
+        }
+
+        .coupon-slip::before, .coupon-slip::after {
+            content: '';
+            position: absolute;
+            width: 8px;
+            height: 8px;
+            background: var(--bg-color);
+            border-radius: 50%;
+            top: 50%;
+            margin-top: -4px;
+            border: 2px solid var(--coupon-gold);
+        }
+        .coupon-slip::before { left: -5px; }
+        .coupon-slip::after { right: -5px; }
+
+        .is-open .cup-cap-box {
+            transform: translateY(-90px) rotate(-20deg);
+            opacity: 0.9;
+        }
+
+        .is-open .coupon-slip {
+            transform: translateY(-120px) scaleY(1);
+            z-index: 15;
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            z-index: 100;
+            justify-content: center;
+            align-items: center;
+            backdrop-filter: blur(5px);
+            padding: 20px;
+        }
+
+        .paper-detail {
+            width: 100%;
+            max-width: 320px;
+            background: #fff;
+            padding: 30px 20px;
+            border: 3px solid var(--coupon-gold);
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            text-align: center;
+            animation: modalPop 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        @keyframes modalPop {
+            from { transform: scale(0.8); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+
+        .q-en { font-weight: 800; font-size: 1.2rem; color: #333; margin-bottom: 10px; display: block; }
+        .q-cn { color: var(--coupon-red); font-size: 1.1rem; font-weight: bold; display: block; }
+
+        .btn-reset {
+            margin-top: 25px;
+            background: var(--coupon-red);
+            color: #fff;
+            border: none;
+            padding: 12px 30px;
+            font-size: 1rem;
+            cursor: pointer;
+            border-radius: 50px;
+            width: 80%;
+            transition: transform 0.1s;
+            font-weight: bold;
+        }
+
+        .btn-reset:active { transform: scale(0.95); }
+
+        .hint {
+            margin-top: 20px;
+            color: #57606f;
+            font-size: 0.9rem;
+            padding: 10px 25px;
+            background: white;
+            border-radius: 30px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.05);
+            user-select: none;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="stage" id="stage">
+        <div class="thermos-container" id="mainContainer">
+            <div id="capBox" class="cup-cap-box">
+                <img id="capImg" class="thermos-img" src="" alt="Cap">
+            </div>
+            <div id="couponSlip" class="coupon-slip"></div>
+            <div id="bodyBox" class="cup-body-box">
+                <img id="bodyImg" class="thermos-img" src="" alt="Body">
+                <span style="opacity: 0.3; font-weight: bold; font-size: 20px;">^ _ ^</span>
+            </div>
+        </div>
+        <div class="hint" id="hintText">点击保温杯打开惊喜</div>
+    </div>
+
+    <div class="modal" id="modal">
+        <div class="paper-detail">
+            <span class="q-en" id="textEn"></span>
+            <span class="q-cn" id="textCn"></span>
+            <button class="btn-reset" onclick="reset()">收起奖券</button>
+        </div>
+    </div>
+
+    <script>
+        // Image config
+        const CONFIG = { bodyUrl: '', capUrl: '' };
+
+        const rewards = [
+            { en: "SURPRISE!", cn: "恭喜获得一整天的快乐" },
+            { en: "COUPON: -¥10", cn: "无门槛10元优惠券" },
+            { en: "COUPON: -¥50", cn: "满200减50元超级券" },
+            { en: "FREE DRINK", cn: "请你喝一杯暖心奶茶" },
+            { en: "LUCKY DAY", cn: "多喝热水，万事如意" }
+        ];
+
+        let currentReward = {};
+        const stage = document.getElementById('stage');
+        const container = document.getElementById('mainContainer');
+        const coupon = document.getElementById('couponSlip');
+
+        function initImages() {
+            const bodyImg = document.getElementById('bodyImg');
+            const capImg = document.getElementById('capImg');
+            if (CONFIG.bodyUrl) { bodyImg.src = CONFIG.bodyUrl; bodyImg.onload = () => bodyImg.style.display = 'block'; }
+            if (CONFIG.capUrl) { capImg.src = CONFIG.capUrl; capImg.onload = () => capImg.style.display = 'block'; }
+        }
+
+        function playPopSound() {
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return;
+                const context = new AudioCtx();
+                const o = context.createOscillator();
+                const g = context.createGain();
+                o.type = "sine";
+                o.connect(g);
+                g.connect(context.destination);
+                o.frequency.setValueAtTime(350, context.currentTime);
+                o.frequency.exponentialRampToValueAtTime(900, context.currentTime + 0.1);
+                g.gain.setValueAtTime(0.2, context.currentTime);
+                g.gain.exponentialRampToValueAtTime(0.01, context.currentTime + 0.1);
+                o.start();
+                o.stop(context.currentTime + 0.1);
+            } catch(e) {}
+        }
+
+        container.addEventListener('click', () => {
+            if (stage.classList.contains('is-open')) return;
+            playPopSound();
+            currentReward = rewards[Math.floor(Math.random() * rewards.length)];
+            stage.classList.add('is-open');
+            document.getElementById('hintText').innerText = "🎈 惊喜出现了！点击领取";
+        });
+
+        coupon.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const modal = document.getElementById('modal');
+            document.getElementById('textEn').innerText = currentReward.en;
+            document.getElementById('textCn').innerText = currentReward.cn;
+            modal.style.display = 'flex';
+        });
+
+        function reset() {
+            document.getElementById('modal').style.display = 'none';
+            stage.classList.remove('is-open');
+            document.getElementById('hintText').innerText = "点击保温杯打开惊喜";
+        }
+
+        window.onload = initImages;
+    </script>
+</body>
+</html>
